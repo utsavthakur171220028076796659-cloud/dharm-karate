@@ -520,13 +520,17 @@ function computeFeeStatus() {
   const rows = (live.attendance || []).slice().sort((a,b) => a.date.localeCompare(b.date));
 
   /* Count marked classes (P, A, L, M) on or after cycleStart */
-  const cycleClasses = rows.filter(r => r.mark && r.date >= cycleStart);
-  const completed = typeof cfg.manualClassCount === "number" ? cfg.manualClassCount : cycleClasses.length;
-  const reached = completed >= target;
+ const markedAll = rows.filter(r => r.mark);
+const cycleClasses = rows.filter(r => r.mark && r.date >= cycleStart);
+const effectiveClasses = cycleClasses.length ? cycleClasses : markedAll;
+const completed = typeof cfg.manualClassCount === "number" ? cfg.manualClassCount : effectiveClasses.length;
+const reached = completed >= target;
 
-  let triggerDate = cfg.dueTriggerDate || "";
-  if (!triggerDate && reached) {
-    triggerDate = (cycleClasses[target - 1] && cycleClasses[target - 1].date) || today();
+let triggerDate = cfg.dueTriggerDate || "";
+if (!triggerDate && reached) {
+  triggerDate = (effectiveClasses[target - 1] && effectiveClasses[target - 1].date) || today();
+}
+```
   }
 
   let dueDate = "";
