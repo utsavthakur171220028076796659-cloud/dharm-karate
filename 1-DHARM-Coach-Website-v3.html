@@ -1014,23 +1014,25 @@ async function startMasterSync() {
   watch("/global", "global");
 }
 window.parentPortalPut = async (sid, bundle) => {
-  if (!session || !session.uid || !sid) return;
-  const send = async force => net(
-    CFG.db + "/parentPortal/live/" + sid + ".json?auth=" + encodeURIComponent(await idToken(force)),
-    {method:"PUT", body:JSON.stringify(bundle)}
-  );
-  try {
-    let r = await send(false);
-    if (r.status === 401) r = await send(true);
-    if (!r.ok) {
-      console.error("Parent sync failed:", sid, r.status);
-    window.dispatchEvent(new CustomEvent("dharm-toast", {detail:"Parent sync error (" + r.status + ")"}));
+    if (!session || !session.uid || !sid) return false;
+    const send = async force => net(
+      CFG.db + "/parentPortal/live/" + sid + ".json?auth=" + encodeURIComponent(await idToken(force)),
+      {method:"PUT", body:JSON.stringify(bundle)}
+    );
+    try {
+      let r = await send(false);
+      if (r.status === 401) r = await send(true);
+      if (!r.ok) {
+        console.error("Parent sync failed:", sid, r.status);
+        window.dispatchEvent(new CustomEvent("dharm-toast", {detail:"Parent sync error (" + r.status + ")"}));
+        return false;
+      }
+      return true;
+    } catch (e) {
+      console.error("Parent sync network error:", e);
+      return false;
     }
-  } catch (e) {
-    console.error("Parent sync network error:", e);
-  }
-};
-
+  };
 async function start() {
   cache = await openCache();
   for (const [path, x] of await cacheAll()) { const [c,id] = path.split("/"); if (mem[c]) try { mem[c][id] = {rev:x.rev, data:JSON.parse(x.json)}; } catch (e) {} }
