@@ -1164,7 +1164,11 @@ function scheduleParentLiveSync(col, id) {
   clearTimeout(ppSyncTimer);
   ppSyncTimer = setTimeout(() => {
     try {
-      const targetIds = (col === "students" || col === "photos") ? [id] : students("", false).map(s => s.id);
+      const targetIds = (col === "students" || col === "photos")
+  ? [id]
+  : (col === "months" && id && id.includes("_"))
+    ? students(id.split("_")[0], false).map(s => s.id)
+    : students("", false).map(s => s.id);
       targetIds.forEach(sid => {
         const st = get("students", sid);
         if (!st || st.left) return;
