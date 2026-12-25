@@ -1159,18 +1159,22 @@ function get(col, id) {
   return pending.has(p) ? pending.get(p) : server[col].get(id) || null;
 }
 let ppSyncTimer = null;
+const ppQueue = new Set();
 const PP_COLS = new Set(["classes","students","photos","months","holidays","exams","tournaments","achievements","settings"]);
 function scheduleParentLiveSync(col, id) {
   if (!window.parentPortalPut || !PP_COLS.has(col)) return;
+  const targetIds = (col === "students" || col === "photos")
+    ? [id]
+    : (col === "months" && id && id.includes("_"))
+      ? students(id.split("_")[0], false).map(s => s.id)
+      : students("", false).map(s => s.id);
+  targetIds.forEach(sid => { if (sid) ppQueue.add(sid); });
   clearTimeout(ppSyncTimer);
   ppSyncTimer = setTimeout(() => {
+    const batchIds = [...ppQueue];
+    ppQueue.clear();
     try {
-      const targetIds = (col === "students" || col === "photos")
-  ? [id]
-  : (col === "months" && id && id.includes("_"))
-    ? students(id.split("_")[0], false).map(s => s.id)
-    : students("", false).map(s => s.id);
-      targetIds.forEach(sid => {
+      batchIds.forEach(sid => {
         const st = get("students", sid);
         if (!st || st.left) return;
         const cls = get("classes", st.classId) || {days:[]};
@@ -1199,7 +1203,7 @@ function scheduleParentLiveSync(col, id) {
         });
       });
     } catch (e) {}
-  }, 1400);
+  }, 600);
 }
 function save(col, id, data) {
   if (!ready()) { toast(t("Data abhi load ho raha hai, thoda ruko","Data is still loading, please wait","डेटा लोड हो रहा है, थोड़ा रुकें")); return false; }
