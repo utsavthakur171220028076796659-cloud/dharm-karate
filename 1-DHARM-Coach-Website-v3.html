@@ -1015,10 +1015,20 @@ async function startMasterSync() {
 }
 window.parentPortalPut = async (sid, bundle) => {
   if (!session || !session.uid || !sid) return;
+  const send = async force => net(
+    CFG.db + "/parentPortal/live/" + sid + ".json?auth=" + encodeURIComponent(await idToken(force)),
+    {method:"PUT", body:JSON.stringify(bundle)}
+  );
   try {
-    const u = CFG.db + "/parentPortal/live/" + sid + ".json?auth=" + encodeURIComponent(await idToken(false));
-    await net(u, {method:"PUT", body:JSON.stringify(bundle)});
-  } catch (e) {}
+    let r = await send(false);
+    if (r.status === 401) r = await send(true);
+    if (!r.ok) {
+      console.error("Parent sync failed:", sid, r.status);
+      toast("Parent sync error (" + r.status + ")");
+    }
+  } catch (e) {
+    console.error("Parent sync network error:", e);
+  }
 };
 
 async function start() {
