@@ -1127,6 +1127,7 @@ function h(tag, props, ...kids) {
 const $ = id => document.getElementById(id);
 let toastTimer;
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 3500); }
+  window.addEventListener("dharm-toast", e => { if (e && e.detail) toast(String(e.detail)); });
 
 /* ---------- academy ---------- */
 const ACADEMY = "DHARM THE SCHOOL OF MIXED MARTIAL ARTS";
