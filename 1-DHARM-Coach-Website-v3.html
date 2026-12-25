@@ -1024,7 +1024,7 @@ window.parentPortalPut = async (sid, bundle) => {
     if (r.status === 401) r = await send(true);
     if (!r.ok) {
       console.error("Parent sync failed:", sid, r.status);
-      toast("Parent sync error (" + r.status + ")");
+    window.dispatchEvent(new CustomEvent("dharm-toast", {detail:"Parent sync error (" + r.status + ")"}));
     }
   } catch (e) {
     console.error("Parent sync network error:", e);
