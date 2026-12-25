@@ -1161,6 +1161,7 @@ function get(col, id) {
 let ppSyncTimer = null;
 const ppQueue = new Set();
 const PP_COLS = new Set(["classes","students","photos","months","holidays","exams","tournaments","achievements","settings"]);
+const ppFailed = new Map();
 function scheduleParentLiveSync(col, id) {
   if (!window.parentPortalPut || !PP_COLS.has(col)) return;
   const targetIds = (col === "students" || col === "photos")
@@ -1170,39 +1171,46 @@ function scheduleParentLiveSync(col, id) {
       : students("", false).map(s => s.id);
   targetIds.forEach(sid => { if (sid) ppQueue.add(sid); });
   clearTimeout(ppSyncTimer);
-  ppSyncTimer = setTimeout(() => {
+  ppSyncTimer = setTimeout(async () => {
     const batchIds = [...ppQueue];
     ppQueue.clear();
-    try {
-      batchIds.forEach(sid => {
-        const st = get("students", sid);
-        if (!st || st.left) return;
-        const cls = get("classes", st.classId) || {days:[]};
-        const ph = get("photos", sid);
-        const attRows = rows(st, "").map(r => ({date:r.date, mark:r.mark||"", kind:r.kind||"", text:r.text, remark:r.remark||""}));
-        const stuExams = exams().filter(ex => ex.results && ex.results[sid] && ex.results[sid].present !== undefined).map(ex => {
-          const r = ex.results[sid];
-          return {title:ex.title, date:ex.date, present:r.present, score:score(r)||0, max:maxTotal(ex), medal:r.medal||"", award:r.award||"", note:r.note||"", beltChange:r.toBelt >= 0 ? (beltName(r.fromBelt) + " → " + beltName(r.toBelt)) : ""};
-        });
-        const stuTourns = tournaments().filter(tr => tr.participants && tr.participants[sid]).map(tr => {
-          const p = tr.participants[sid];
-          return {title:tr.title, date:tr.date, level:tr.level||"", category:p.category||"", medal:p.medal||"", result:p.result||"", note:p.note||""};
-        });
-        const allA = achievements().filter(a => a.studentId === sid);
-        window.parentPortalPut(sid, {
-          student:st,
-          classInfo:{id:st.classId||"", name:cls.name||"", venue:cls.venue||"", time:cls.time||"", days:cls.days||[]},
-          photo:(ph && ph.src) || "",
-          attendance:attRows,
-          exams:stuExams,
-          tournaments:stuTourns,
-          achievements:allA.filter(a => a.kind !== "sport"),
-          sports:allA.filter(a => a.kind === "sport"),
-          coachPhone:(settings().phone || ""),
-          syncedAt:Date.now()
-        });
+    for (const sid of batchIds) {
+      const st = get("students", sid);
+      if (!st || st.left) continue;
+      const cls = get("classes", st.classId) || {days:[]};
+      const ph = get("photos", sid);
+      const attRows = rows(st, "").map(r => ({date:r.date, mark:r.mark||"", kind:r.kind||"", text:r.text, remark:r.remark||""}));
+      const stuExams = exams().filter(ex => ex.results && ex.results[sid] && ex.results[sid].present !== undefined).map(ex => {
+        const r = ex.results[sid];
+        return {title:ex.title, date:ex.date, present:r.present, score:score(r)||0, max:maxTotal(ex), medal:r.medal||"", award:r.award||"", note:r.note||"", beltChange:r.toBelt >= 0 ? (beltName(r.fromBelt) + " → " + beltName(r.toBelt)) : ""};
       });
-    } catch (e) {}
+      const stuTourns = tournaments().filter(tr => tr.participants && tr.participants[sid]).map(tr => {
+        const p = tr.participants[sid];
+        return {title:tr.title, date:tr.date, level:tr.level||"", category:p.category||"", medal:p.medal||"", result:p.result||"", note:p.note||""};
+      });
+      const allA = achievements().filter(a => a.studentId === sid);
+      const ok = await window.parentPortalPut(sid, {
+        student:st,
+        classInfo:{id:st.classId||"", name:cls.name||"", venue:cls.venue||"", time:cls.time||"", days:cls.days||[]},
+        photo:(ph && ph.src) || "",
+        attendance:attRows,
+        exams:stuExams,
+        tournaments:stuTourns,
+        achievements:allA.filter(a => a.kind !== "sport"),
+        sports:allA.filter(a => a.kind === "sport"),
+        coachPhone:(settings().phone || ""),
+        syncedAt:Date.now()
+      });
+      if (!ok) {
+        const tries = (ppFailed.get(sid) || 0) + 1;
+        if (tries <= 3) {
+          ppFailed.set(sid, tries);
+          setTimeout(() => { ppQueue.add(sid); scheduleParentLiveSync(col, id); }, 2000 * tries);
+        }
+      } else {
+        ppFailed.delete(sid);
+      }
+    }
   }, 600);
 }
 function save(col, id, data) {
