@@ -1207,7 +1207,7 @@ function scheduleParentLiveSync(col, id) {
         const tries = (ppFailed.get(sid) || 0) + 1;
         if (tries <= 3) {
           ppFailed.set(sid, tries);
-          setTimeout(() => { ppQueue.add(sid); scheduleParentLiveSync(col, id); }, 2000 * tries);
+        setTimeout(() => { scheduleParentLiveSync("students", sid); }, 2000 * tries);
         }
       } else {
         ppFailed.delete(sid);
