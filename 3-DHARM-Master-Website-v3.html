@@ -106,7 +106,6 @@ main{max-width:1160px;margin:0 auto;padding:18px 18px 60px;display:flex;flex-dir
 pre.code{margin:0;padding:12px;border-radius:10px;background:#090b10;border:1px solid var(--line);overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;color:#c7f0d8;max-height:340px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;background:#fff;color:#111;font-weight:700;padding:10px 18px;border-radius:99px;box-shadow:0 10px 30px #00000066;font-size:13.5px}
 
-
 /* === CHROME GATE + STEP-BY-STEP OPEN INSTRUCTIONS === */
 #chrome-gate{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 0%,#5c0b10,#090b10 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;text-align:left;font-family:Inter,system-ui,sans-serif;overflow:auto}
 #chrome-gate .cg-box{max-width:440px;width:100%;background:#161922;border:2px solid #c22027;border-top:6px solid #c22027;border-radius:18px;padding:24px 20px;box-shadow:0 24px 64px #000000aa}
@@ -120,7 +119,6 @@ pre.code{margin:0;padding:12px;border-radius:10px;background:#090b10;border:1px 
 #chrome-gate .cg-btn{display:block;width:100%;text-align:center;padding:12px 16px;border-radius:10px;background:#c22027;color:#fff;font-weight:700;text-decoration:none;border:0;cursor:pointer;font-size:14.5px;box-sizing:border-box}
 #chrome-gate .cg-btn.alt{background:#232836;border:1px solid #3a4259;color:#eef1f6}
 #chrome-gate .cg-note{margin-top:12px;font-size:12px;color:#9aa2b1;text-align:center}
-
 </style>
 </head>
 <body>
@@ -197,7 +195,6 @@ pre.code{margin:0;padding:12px;border-radius:10px;background:#090b10;border:1px 
   }
 })();
 </script>
-
 
 <div id="login-screen">
   <div class="login-box">
@@ -443,6 +440,18 @@ function buildStudentBundle(sid) {
     }
   });
 
+  // Preserve previously synced marked attendance rows if a partial sync omits them
+  const prevLive = state.parentLive && state.parentLive[sid];
+  const prevAtt = (prevLive && Array.isArray(prevLive.attendance)) ? prevLive.attendance : [];
+  const seenDates = new Set(attRows.map(r => r.date));
+  prevAtt.forEach(r => {
+    if (r && r.date && r.mark && !seenDates.has(r.date)) {
+      attRows.push(r);
+      seenDates.add(r.date);
+    }
+  });
+  attRows.sort((a,b) => (a.date||"").localeCompare(b.date||""));
+
   const PARTS = ["warm","zuki","uke","geri","kata"];
   const stuExams = Object.values(exams)
     .filter(ex => ex.results && ex.results[sid] && ex.results[sid].present !== undefined)
@@ -492,12 +501,14 @@ function computeParentFee(sid, bundle) {
   const extDays = Math.max(0, Number(cfg.extensionDays) || 0);
   const cycleStart = cfg.cycleStartDate || (bundle && bundle.student && bundle.student.joined) || "2000-01-01";
   const rows = ((bundle && bundle.attendance) || []).slice().sort((a,b) => a.date.localeCompare(b.date));
+  const markedAll = rows.filter(r => r.mark);
   const cycleClasses = rows.filter(r => r.mark && r.date >= cycleStart);
-  const completed = typeof cfg.manualClassCount === "number" ? cfg.manualClassCount : cycleClasses.length;
+  const effectiveClasses = cycleClasses.length ? cycleClasses : markedAll;
+  const completed = typeof cfg.manualClassCount === "number" ? cfg.manualClassCount : effectiveClasses.length;
   const reached = completed >= target;
 
   let triggerDate = cfg.dueTriggerDate || "";
-  if (!triggerDate && reached) triggerDate = (cycleClasses[target - 1] && cycleClasses[target - 1].date) || today();
+  if (!triggerDate && reached) triggerDate = (effectiveClasses[target - 1] && effectiveClasses[target - 1].date) || today();
   const dueDate = cfg.customDueDate || (triggerDate ? addDays(triggerDate, graceDays + extDays) : "");
   const now = today();
   const overdueDays = (reached && dueDate && now > dueDate) ? diffDays(dueDate, now) : 0;
@@ -582,7 +593,16 @@ async function syncAllParentsToLive() {
     if (!cur.loginCode || !cur.loginPin) {
       const def = defaultCodePin(sid, students[sid]);
       await rtdb("PUT", "/parentPortal/keys/" + def.code + "_" + def.pin, {studentId:sid, coachUid:session.uid});
-      const nextCfg = {...cur, loginCode:def.code, loginPin:def.pin, monthlyFee:cur.monthlyFee || 1500, targetClasses:cur.targetClasses || 12, graceDays:7, penaltyEnabled:true, updatedAt:Date.now()};
+      const nextCfg = {
+        ...cur,
+        loginCode: def.code,
+        loginPin: def.pin,
+        monthlyFee: cur.monthlyFee || 1500,
+        targetClasses: cur.targetClasses || 12,
+        graceDays: cur.graceDays ?? 7,
+        penaltyEnabled: cur.penaltyEnabled ?? true,
+        updatedAt: Date.now()
+      };
       await rtdb("PUT", "/parentPortal/config/" + sid, nextCfg);
       state.parentConfigs[sid] = nextCfg;
     }
