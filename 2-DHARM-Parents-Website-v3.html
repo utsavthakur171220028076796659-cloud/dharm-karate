@@ -528,10 +528,7 @@ const reached = completed >= target;
 
 let triggerDate = cfg.dueTriggerDate || "";
 if (!triggerDate && reached) {
-  triggerDate = (effectiveClasses[target - 1] && effectiveClasses[target - 1].date) || today();
-}
-```
-  }
+  triggerDate = (effectiveClasses[target - 1] && effectiveClasses[target - 1].date) || today();}
 
   let dueDate = "";
   if (cfg.customDueDate) {
