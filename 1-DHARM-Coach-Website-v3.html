@@ -4051,25 +4051,70 @@ function setClassWaGroup(cls, link) {
   toast(clean ? t("WhatsApp group link ho gaya ✓", "WhatsApp group linked ✓", "ग्रुप लिंक हो गया ✓") : t("Group link hata diya", "Group link removed", "ग्रुप लिंक हटाया गया"));
 }
 
-function buildClassGroupMsg(cls, mode, dateStr, timingText, reasonText, mkInfo) {
-  const cleanTime = (timingText || cls.time || "").trim();
-  const timePart = cleanTime ? ", " + cleanTime : "";
-  if (mode === "live") return "today karate class" + timePart;
-  if (mode === "cancel") return "karate class cancelled (" + nice(dateStr) + ")" + (reasonText ? " - " + reasonText : "") + (mkInfo ? " | " + mkInfo : "");
-  if (mode === "medical") return "karate class cancelled - coach on medical leave (" + nice(dateStr) + ")" + (mkInfo ? " | " + mkInfo : "");
-  return "karate holiday (" + nice(dateStr) + ")" + (reasonText ? " - " + reasonText : "");
+const LIVE_DURATIONS = [
+  { label: "1 hr", mins: 60 },
+  { label: "1.5 hr", mins: 90 },
+  { label: "2 hr", mins: 120 }
+];
+
+function fmtAmPm(totalMins) {
+  const m = ((totalMins % 1440) + 1440) % 1440;
+  const h24 = Math.floor(m / 60);
+  const min = m % 60;
+  const ap = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return h12 + ":" + String(min).padStart(2, "0") + ap;
 }
 
-function openWaGroupShare(cls, msg) {
-  try { navigator.clipboard && navigator.clipboard.writeText(msg); } catch (e) {}
-  const link = (cls && cls.waGroup || "").trim();
-  if (/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/.test(link)) {
-    window.open(link, "_blank", "noopener");
-    toast(t("Msg copy ho gaya — attached group khul gaya", "Msg copied — attached group opened", "मैसेज कॉपी हो गया — ग्रुप खुल गया"));
-  } else {
-    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener");
-    toast(t("Is batch mein WhatsApp group link set nahi hai", "No WhatsApp group link attached to this batch", "इस बैच में ग्रुप लिंक सेट नहीं है"));
+function buildSlotList(startMin, endMin, stepMins) {
+  const out = [];
+  for (let t = startMin; t + stepMins <= endMin; t += stepMins) {
+    out.push(fmtAmPm(t) + " TO " + fmtAmPm(t + stepMins));
   }
+  return out;
+}
+
+function buildFormalClassMsg(cls, mode, dateStr, timingText, durationLabel, reasonText, mkInfo) {
+  const dateLbl = nice(dateStr) + " (" + dayName(dateStr) + ")";
+  const timeLbl = (timingText || cls.time || "As scheduled").trim();
+  const durLbl = durationLabel ? " · Duration: " + durationLabel : "";
+  const batchLbl = cls.name + (cls.venue ? " (" + cls.venue + ")" : "");
+
+  if (mode === "live") {
+    return [
+      "Dear Parents / Students,",
+      "This is to inform you that " + batchLbl + " karate class is LIVE today.",
+      "Date: " + dateLbl,
+      "Timing: " + timeLbl + durLbl,
+      "Regards, DHARM MMA"
+    ].join("\n");
+  }
+  if (mode === "medical") {
+    return [
+      "Dear Parents / Students,",
+      "Please note that " + batchLbl + " karate class is cancelled as the coach is on medical leave.",
+      "Date: " + dateLbl,
+      mkInfo ? "Update: " + mkInfo : null,
+      "Regards, DHARM MMA"
+    ].filter(Boolean).join("\n");
+  }
+  if (mode === "cancel") {
+    return [
+      "Dear Parents / Students,",
+      "Please note that " + batchLbl + " karate class is cancelled.",
+      "Date: " + dateLbl,
+      reasonText ? "Reason: " + reasonText : null,
+      mkInfo ? "Update: " + mkInfo : null,
+      "Regards, DHARM MMA"
+    ].filter(Boolean).join("\n");
+  }
+  return [
+    "Dear Parents / Students,",
+    "Please note that " + batchLbl + " is observing a holiday.",
+    "Date: " + dateLbl,
+    reasonText ? "Occasion: " + reasonText : null,
+    "Regards, DHARM MMA"
+  ].filter(Boolean).join("\n");
 }
 
 function liveOnSheet(cls) {
@@ -4083,33 +4128,138 @@ function liveOnSheet(cls) {
   dateIn.addEventListener("change", paintDay);
   paintDay();
 
-  const timeIn = inp("lv-time", cls.time || "6:00 to 7:00 PM", { placeholder: "6:00 to 7:00 PM" });
-  const slotChips = h("div", { class: "reason-chips" },
-    ["6:00 to 7:00 PM", "6:30 to 7:30 PM", "7:30 to 8:30 PM", "6:00 to 7:00 AM"].map(s =>
-      h("button", { type: "button", onclick: () => { timeIn.value = s; } }, s)
+  let durMins = 60;
+  let durLabel = "1 hr";
+  const durCustom = inp("lv-dur-custom", "", { type: "number", min: 30, max: 240, step: 15, placeholder: "Custom mins (e.g. 90)", style: "width:160px" });
+  const timeIn = inp("lv-time", "6:00PM TO 7:00PM", { placeholder: "4:00AM TO 5:00AM" });
+  const previewBox = h("textarea", { id: "lv-msg-preview", rows: 6, style: "font-size:13px" });
+
+  const refreshPreview = () => {
+    const chosenDate = dateIn.value || d;
+    previewBox.value = buildFormalClassMsg(cls, "live", chosenDate, timeIn.value.trim(), durLabel, "", "");
+  };
+
+  const computeEndFromStart = () => {
+    const m = (timeIn.value || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+    if (!m) return;
+    let hr = Number(m[1]) % 12;
+    if (m[3].toUpperCase() === "PM") hr += 12;
+    const startTotal = hr * 60 + Number(m[2]);
+    const endTotal = startTotal + durMins;
+    if (endTotal <= 21 * 60) {
+      timeIn.value = fmtAmPm(startTotal) + " TO " + fmtAmPm(endTotal);
+    }
+    refreshPreview();
+  };
+
+  const durRow = h("div", { class: "reason-chips" },
+    ...LIVE_DURATIONS.map(opt =>
+      h("button", {
+        type: "button",
+        class: opt.mins === durMins ? "on" : "",
+        onclick: e => {
+          durMins = opt.mins;
+          durLabel = opt.label;
+          durCustom.value = "";
+          durRow.querySelectorAll("button").forEach(b => b.classList.remove("on"));
+          e.currentTarget.classList.add("on");
+          computeEndFromStart();
+        }
+      }, opt.label)
+    ),
+    durCustom
+  );
+  durCustom.addEventListener("input", () => {
+    const v = Number(durCustom.value);
+    if (v >= 30 && v <= 240) {
+      durMins = v;
+      durLabel = (v / 60).toFixed(v % 60 === 0 ? 0 : 1).replace(/\.0$/, "") + " hr";
+      durRow.querySelectorAll("button").forEach(b => b.classList.remove("on"));
+      computeEndFromStart();
+    }
+  });
+
+  const sections = [
+    ["Morning (4 AM–12 PM)", buildSlotList(4 * 60, 12 * 60, 60)],
+    ["Afternoon (12 PM–4 PM)", buildSlotList(12 * 60, 16 * 60, 60)],
+    ["Evening (4 PM–9 PM)", buildSlotList(16 * 60, 21 * 60, 60)]
+  ];
+  const slotSecWrap = h("div", { class: "stack", style: "gap:6px" },
+    ...sections.map(([secTitle, slots]) =>
+      h("div", {},
+        h("div", { class: "mute", style: "font-weight:600;margin-bottom:4px" }, secTitle),
+        h("div", { class: "reason-chips" },
+          slots.map(s => h("button", {
+            type: "button",
+            onclick: () => {
+              const startPart = s.split(" TO ")[0];
+              const m = startPart.match(/^(\d{1,2}):(\d{2})(AM|PM)$/i);
+              if (m) {
+                let hr = Number(m[1]) % 12;
+                if (m[3].toUpperCase() === "PM") hr += 12;
+                const stM = hr * 60 + Number(m[2]);
+                const enM = Math.min(21 * 60, stM + durMins);
+                timeIn.value = fmtAmPm(stM) + " TO " + fmtAmPm(enM);
+              } else {
+                timeIn.value = s;
+              }
+              refreshPreview();
+            }
+          }, s))
+        )
+      )
     )
   );
+
+  dateIn.addEventListener("change", refreshPreview);
+  timeIn.addEventListener("input", refreshPreview);
+  refreshPreview();
 
   openSheet("🟢 Live Class · " + cls.name,
     field(t("Date (default aaj)", "Date (default today)", "तारीख (डिफ़ॉल्ट आज)"), dateIn),
     dayLbl,
-    field(t("Timing Slot", "Timing Slot", "टाइमिंग स्लॉट"), timeIn),
-    slotChips,
-    h("button", { class: "primary", onclick: () => {
-      const chosenDate = dateIn.value || d;
-      const chosenTime = timeIn.value.trim();
-      pushParentPopup(cls.id, {
-        status: "live",
-        title: "Today's Class is ON",
-        batch: cls.name,
-        date: chosenDate,
-        time: chosenTime,
-        message: cls.name + " class (" + nice(chosenDate) + (chosenTime ? ", " + chosenTime : "") + ") LIVE hai!"
-      });
-      const msg = buildClassGroupMsg(cls, "live", chosenDate, chosenTime, "", "");
-      closeSheet();
-      openWaGroupShare(cls, msg);
-    } }, t("Live ON & Group ko Bhejo", "Live ON & Send to Group", "लाइव ON और ग्रुप में भेजें"))
+    field(t("Session Duration", "Session Duration", "सेशन अवधि"), durRow),
+    field(t("Timing Slot (4:00AM TO 9:00PM max)", "Timing Slot (4:00AM TO 9:00PM max)", "टाइमिंग स्लॉट"), timeIn),
+    slotSecWrap,
+    field(t("Message Preview (Web par check/edit karein)", "Message Preview (review/edit on web)", "मैसेज प्रीव्यू"), previewBox),
+    h("div", { class: "row" },
+      h("button", {
+        type: "button",
+        class: "grow",
+        onclick: () => {
+          const chosenDate = dateIn.value || d;
+          const chosenTime = timeIn.value.trim();
+          pushParentPopup(cls.id, {
+            status: "live",
+            title: "Today's Class is ON",
+            batch: cls.name,
+            date: chosenDate,
+            time: chosenTime,
+            message: cls.name + " class (" + nice(chosenDate) + (chosenTime ? ", " + chosenTime : "") + ") LIVE hai!"
+          });
+          toast(t("Parent Portal live update ho gaya ✓", "Parent Portal updated ✓", "पेरेंट्स पोर्टल अपडेट हो गया ✓"));
+        }
+      }, t("Sirf Parent Portal Live Karo", "Update Parent Portal Only", "सिर्फ़ पेरेंट्स पोर्टल लाइव करें")),
+      h("button", {
+        type: "button",
+        class: "primary grow",
+        onclick: () => {
+          const chosenDate = dateIn.value || d;
+          const chosenTime = timeIn.value.trim();
+          pushParentPopup(cls.id, {
+            status: "live",
+            title: "Today's Class is ON",
+            batch: cls.name,
+            date: chosenDate,
+            time: chosenTime,
+            message: cls.name + " class (" + nice(chosenDate) + (chosenTime ? ", " + chosenTime : "") + ") LIVE hai!"
+          });
+          const finalMsg = previewBox.value.trim() || buildFormalClassMsg(cls, "live", chosenDate, chosenTime, durLabel, "", "");
+          closeSheet();
+          openWaGroupShare(cls, finalMsg);
+        }
+      }, t("Copy & Attached WhatsApp Group Kholo", "Copy & Open Attached Group", "कॉपी करें और ग्रुप खोलें"))
+    )
   );
 }
 
