@@ -1323,7 +1323,7 @@ const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y
 const today = () => iso(new Date());
 const nice = s => s ? s.split("-").reverse().join("-") : "—";
 const dayName = s => (isIndic() ? FULL_HI : FULL_EN)[parse(s).getDay()];
-const monthName = m => parse(m+"-01").toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN",{month:"long",year:"numeric"});
+const monthName = m => parse(m+"-01").toLocaleDateString(isIndic() ? "hi-IN" : "en-IN",{month:"long",year:"numeric"});
 const age = dob => { if (!dob) return ""; const b = parse(dob), n = new Date(); let a = n.getFullYear()-b.getFullYear(); if (n.getMonth()<b.getMonth() || (n.getMonth()===b.getMonth() && n.getDate()<b.getDate())) a--; return a >= 0 ? a : ""; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const safeName = s => (s||"student").replace(/[^\p{L}\p{M}\p{N} _.-]/gu,"").trim() || "student";
