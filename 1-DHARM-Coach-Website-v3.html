@@ -1298,8 +1298,6 @@ function t(hl, en, hi) {
   if (lang === "hl") return hl || en;
   return (I18N_PACK.hi && I18N_PACK.hi[key]) || hi || en || hl;
 }
-const INDIC_LANGS = new Set(["hi","mai","bho","bn","mr","gu","ta","te","kn","ml","pa","or","as","ur"]);
-const isIndic = () => INDIC_LANGS.has(lang);  
 const DAYS_EN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], DAYS_HI = ["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"];
 const FULL_EN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], FULL_HI = ["रविवार","सोमवार","मंगलवार","बुधवार","गुरुवार","शुक्रवार","शनिवार"];
 const shortDay = i => (isIndic() ? DAYS_HI : DAYS_EN)[i];
