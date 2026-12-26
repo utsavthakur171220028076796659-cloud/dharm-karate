@@ -4220,7 +4220,8 @@ function render() {
       countVal !== "" ? h("span", {class:"sb-meta" + (isAlert ? " alert" : "")}, countVal) : null);
   }));
   renderAccountUI();
-  document.documentElement.lang = lang === "hi" ? "hi" : "en";
+  document.documentElement.lang = lang;
+document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
   status();
   if (locked) return main.replaceChildren(h("div", {class:"card"}, locked === "owner" ? t("Yeh register private hai. Sirf iske owner (coach) ise use kar sakte hain.","This register is private. Only its owner (the coach) can use it.","यह रजिस्टर निजी है। इसे सिर्फ़ इसके मालिक (कोच) इस्तेमाल कर सकते हैं।") : t("Data save karne ki service yahan available nahi hai. Claude mein sign in karke is link ko kholo.","Saving is not available here. Sign in to Claude and open this link.","यहाँ डेटा सेव नहीं हो सकता। Claude में साइन इन करके यह लिंक खोलें।")));
   if (susp.yes) {
