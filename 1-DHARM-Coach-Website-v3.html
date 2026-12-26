@@ -1112,25 +1112,13 @@ document.addEventListener("DOMContentLoaded", () => {
 let lang = "hl";
 try { lang = localStorage.getItem("lang") || "hl"; } catch (e) {}
 const LANGS = [
-  ["en","English"],
-  ["hi","हिन्दी"],
-  ["hl","Hinglish"],
-  ["mai","मैथिली (Maithili)"],
-  ["bho","भोजपुरी (Bhojpuri)"],
-  ["bn","বাংলা (Bengali)"],
-  ["mr","मराठी (Marathi)"],
-  ["gu","ગુજરાતી (Gujarati)"],
-  ["ta","தமிழ் (Tamil)"],
-  ["te","తెలుగు (Telugu)"],
-  ["kn","ಕನ್ನಡ (Kannada)"],
-  ["ml","മലയാളം (Malayalam)"],
-  ["pa","ਪੰਜਾਬੀ (Punjabi)"],
-  ["or","ଓଡ଼ିଆ (Odia)"],
-  ["as","অসমীয়া (Assamese)"],
-  ["ur","اردو (Urdu)"]
+  ["en", "English"],
+  ["hi", "हिन्दी"],
+  ["hl", "Hinglish"]
 ];
 
-const INDIC_CODES = new Set(["hi","mai","bho","bn","mr","gu","ta","te","kn","ml","pa","or","as","ur"]);
+const INDIC_CODES = new Set(["hi"]);
+const isIndic = () => INDIC_CODES.has(lang);
 const isIndic = () => INDIC_CODES.has(lang);
 
 const I18N_PACK = {
