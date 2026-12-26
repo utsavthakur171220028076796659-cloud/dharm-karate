@@ -4090,9 +4090,9 @@ function viewHome() {
 function viewDojoHub() {
   state.dojoSub = state.dojoSub || "att";
   const subBar = h("div", {class:"sub-tabs"},
-    h("button", {type:"button", class:state.dojoSub === "att" ? "on" : "", onclick:() => { state.dojoSub = "att"; render(); }}, "✅ Attendance"),
-    h("button", {type:"button", class:state.dojoSub === "stu" ? "on" : "", onclick:() => { state.dojoSub = "stu"; render(); }}, "👥 Students (" + students().length + ")"),
-    h("button", {type:"button", class:state.dojoSub === "trl" ? "on" : "", onclick:() => { state.dojoSub = "trl"; render(); }}, "🆕 Trials (" + trials().filter(x=>!x.promoted).length + ")"));
+    h("button", {type:"button", class:state.dojoSub === "att" ? "on" : "", onclick:() => { state.dojoSub = "att"; render(); }}, "✅ " + t("Attendance","Attendance","हाज़िरी")),
+    h("button", {type:"button", class:state.dojoSub === "stu" ? "on" : "", onclick:() => { state.dojoSub = "stu"; render(); }}, "👥 " + t("Students","Students","स्टूडेंट") + " (" + students().length + ")"),
+    h("button", {type:"button", class:state.dojoSub === "trl" ? "on" : "", onclick:() => { state.dojoSub = "trl"; render(); }}, "🆕 " + t("Trials","Trials","ट्रायल") + " (" + trials().filter(x=>!x.promoted).length + ")"));
   const body = state.dojoSub === "stu" ? viewStudents() : state.dojoSub === "trl" ? viewTrials() : viewAttendance();
   return [subBar, ...body];
 }
