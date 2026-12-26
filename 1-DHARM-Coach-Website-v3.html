@@ -1110,15 +1110,28 @@ document.addEventListener("DOMContentLoaded", () => {
 (() => {
 "use strict";
 const LANGS = [
-  ["hl","Hinglish"], ["en","English"], ["hi","हिन्दी"],
-  ["mai","मैथिली (Maithili)"], ["bho","भोजपुरी (Bhojpuri)"],
-  ["bn","বাংলা (Bengali)"], ["mr","मराठी (Marathi)"], ["gu","ગુજરાતી (Gujarati)"],
-  ["ta","தமிழ் (Tamil)"], ["te","తెలుగు (Telugu)"], ["kn","ಕನ್ನಡ (Kannada)"],
-  ["ml","മലയാളം (Malayalam)"], ["pa","ਪੰਜਾਬੀ (Punjabi)"], ["or","ଓଡ଼ିଆ (Odia)"],
-  ["as","অসমীয়া (Assamese)"], ["ur","اردو (Urdu)"]
+  ["en","English"],
+  ["hi","हिन्दी"],
+  ["hl","Hinglish"],
+  ["mai","मैथिली (Maithili)"],
+  ["bho","भोजपुरी (Bhojpuri)"],
+  ["bn","বাংলা (Bengali)"],
+  ["mr","मराठी (Marathi)"],
+  ["gu","ગુજરાતી (Gujarati)"],
+  ["ta","தமிழ் (Tamil)"],
+  ["te","తెలుగు (Telugu)"],
+  ["kn","ಕನ್ನಡ (Kannada)"],
+  ["ml","മലയാളം (Malayalam)"],
+  ["pa","ਪੰਜਾਬੀ (Punjabi)"],
+  ["or","ଓଡ଼ିଆ (Odia)"],
+  ["as","অসমীয়া (Assamese)"],
+  ["ur","اردو (Urdu)"]
 ];
 
-const I18N = {
+const INDIC_CODES = new Set(["hi","mai","bho","bn","mr","gu","ta","te","kn","ml","pa","or","as","ur"]);
+const isIndic = () => INDIC_CODES.has(lang);
+
+const I18N_PACK = {
   en: {
     "Home · Live Classes":"Home · Live Classes",
     "Students · Trials · Attendance":"Students · Trials · Attendance",
@@ -1126,14 +1139,29 @@ const I18N = {
     "Belt Exams":"Belt Exams",
     "Tournaments & Sports":"Tournaments & Sports",
     "Travel Allowance (T.A.)":"Travel Allowance (T.A.)",
+    "Attendance":"Attendance",
+    "Students":"Students",
+    "Trials":"Trials",
+    "Present":"Present",
+    "Absent":"Absent",
+    "Leave":"Leave",
+    "Medical":"Medical",
+    "Holiday":"Holiday",
+    "Cancel":"Cancel",
+    "Med Leave":"Med Leave",
+    "Live (Class ON)":"Live (Class ON)",
     "Classes & Live Control":"Classes & Live Control",
     "+ Nayi Class":"+ New Class",
-    "🟢 Live (Class ON)":"🟢 Live (Class ON)",
-    "✕ Cancel":"✕ Cancel",
-    "★ Holiday":"★ Holiday",
-    "🩺 Med Leave":"🩺 Med Leave",
     "Save & Parents ko Popup Bhejo":"Save & Push Parent Popup",
-    "Save Holiday & Notify Parents":"Save Holiday & Notify Parents"
+    "Save Holiday & Notify Parents":"Save Holiday & Notify Parents",
+    "Next / Today":"Next / Today",
+    "Scheduled Day":"Scheduled Day",
+    "Off-Schedule":"Off-Schedule",
+    "Session Controls & Exceptions":"Session Controls & Exceptions",
+    "Baaki sabko Present":"Mark Rest Present",
+    "Saved ✓":"Saved ✓",
+    "Saving…":"Saving…",
+    "Loading…":"Loading…"
   },
   hi: {
     "Home · Live Classes":"होम · लाइव क्लास",
@@ -1142,14 +1170,60 @@ const I18N = {
     "Belt Exams":"बेल्ट एग्ज़ाम",
     "Tournaments & Sports":"टूर्नामेंट और खेल",
     "Travel Allowance (T.A.)":"ट्रैवल अलाउंस (T.A.)",
+    "Attendance":"हाज़िरी",
+    "Students":"स्टूडेंट",
+    "Trials":"ट्रायल",
+    "Present":"उपस्थित",
+    "Absent":"अनुपस्थित",
+    "Leave":"छुट्टी",
+    "Medical":"मेडिकल",
+    "Holiday":"छुट्टी",
+    "Cancel":"रद्द करें",
+    "Med Leave":"मेडिकल लीव",
+    "Live (Class ON)":"लाइव (क्लास चालू)",
     "Classes & Live Control":"क्लास और लाइव कंट्रोल",
     "+ Nayi Class":"+ नई क्लास",
-    "🟢 Live (Class ON)":"🟢 लाइव (क्लास चालू)",
-    "✕ Cancel":"✕ रद्द करें",
-    "★ Holiday":"★ छुट्टी",
-    "🩺 Med Leave":"🩺 मेडिकल लीव",
     "Save & Parents ko Popup Bhejo":"सेव करें और पेरेंट्स को पॉपअप भेजें",
-    "Save Holiday & Notify Parents":"छुट्टी सेव करें और पेरेंट्स को बताएं"
+    "Save Holiday & Notify Parents":"छुट्टी सेव करें और पेरेंट्स को बताएं",
+    "Next / Today":"आज / अगली",
+    "Scheduled Day":"तय क्लास दिन",
+    "Off-Schedule":"तय दिन नहीं",
+    "Session Controls & Exceptions":"सेशन कंट्रोल और बदलाव",
+    "Baaki sabko Present":"बाकी सबको उपस्थित",
+    "Saved ✓":"सेव हो गया ✓",
+    "Saving…":"सेव हो रहा है…",
+    "Loading…":"लोड हो रहा है…"
+  },
+  hl: {
+    "Home · Live Classes":"Home · Live Classes",
+    "Students · Trials · Attendance":"Students · Trials · Attendance",
+    "Reports & Parent Portal":"Reports & Parent Portal",
+    "Belt Exams":"Belt Exams",
+    "Tournaments & Sports":"Tournaments & Sports",
+    "Travel Allowance (T.A.)":"Attendance",
+    "Attendance":"Attendance",
+    "Students":"Students",
+    "Trials":"Trials",
+    "Present":"Present",
+    "Absent":"Absent",
+    "Leave":"Leave",
+    "Medical":"Medical",
+    "Holiday":"Holiday",
+    "Cancel":"Cancel",
+    "Med Leave":"Med Leave",
+    "Live (Class ON)":"Live (Class ON)",
+    "Classes & Live Control":"Classes & Live Control",
+    "+ Nayi Class":"+ Nayi Class",
+    "Save & Parents ko Popup Bhejo":"Save & Parents ko Popup Bhejo",
+    "Save Holiday & Notify Parents":"Save Holiday & Notify Parents",
+    "Next / Today":"Next / Today",
+    "Scheduled Day":"Scheduled Day",
+    "Off-Schedule":"Off-Schedule",
+    "Session Controls & Exceptions":"Session Controls & Exceptions",
+    "Baaki sabko Present":"Baaki sabko Present",
+    "Saved ✓":"Saved ✓",
+    "Saving…":"Saving…",
+    "Loading…":"Loading…"
   },
   mai: {
     "Home · Live Classes":"होम · लाइव क्लास",
@@ -1158,14 +1232,29 @@ const I18N = {
     "Belt Exams":"बेल्ट परीक्षा",
     "Tournaments & Sports":"टूर्नामेंट आ खेल",
     "Travel Allowance (T.A.)":"यात्रा भत्ता (T.A.)",
+    "Attendance":"हाजिरी",
+    "Students":"विद्यार्थी",
+    "Trials":"ट्रायल",
+    "Present":"उपस्थित",
+    "Absent":"अनुपस्थित",
+    "Leave":"छुट्टी",
+    "Medical":"मेडिकल",
+    "Holiday":"छुट्टी",
+    "Cancel":"रद्द करू",
+    "Med Leave":"मेडिकल छुट्टी",
+    "Live (Class ON)":"लाइव (क्लास चालू अछि)",
     "Classes & Live Control":"क्लास आ लाइव नियंत्रण",
     "+ Nayi Class":"+ नव क्लास",
-    "🟢 Live (Class ON)":"🟢 लाइव (क्लास चालू अछि)",
-    "✕ Cancel":"✕ रद्द करू",
-    "★ Holiday":"★ छुट्टी",
-    "🩺 Med Leave":"🩺 मेडिकल छुट्टी",
     "Save & Parents ko Popup Bhejo":"सेव करू आ अभिभावक के पॉपअप पठाउ",
-    "Save Holiday & Notify Parents":"छुट्टी सेव करू आ सूचित करू"
+    "Save Holiday & Notify Parents":"छुट्टी सेव करू आ सूचित करू",
+    "Next / Today":"आइ / अगिला",
+    "Scheduled Day":"तय क्लास दिन",
+    "Off-Schedule":"तय दिन नहि",
+    "Session Controls & Exceptions":"सेशन नियंत्रण आ बदलाव",
+    "Baaki sabko Present":"बाकी सभकेँ उपस्थित करू",
+    "Saved ✓":"सेव भऽ गेल ✓",
+    "Saving…":"सेव भऽ रहल अछि…",
+    "Loading…":"लोड भऽ रहल अछि…"
   },
   bho: {
     "Home · Live Classes":"होम · लाइव क्लास",
@@ -1174,37 +1263,41 @@ const I18N = {
     "Belt Exams":"बेल्ट परीक्षा",
     "Tournaments & Sports":"टूर्नामेंट आ खेल",
     "Travel Allowance (T.A.)":"आवाजाही भत्ता (T.A.)",
+    "Attendance":"हाजिरी",
+    "Students":"बच्चा",
+    "Trials":"ट्रायल",
+    "Present":"मौजूद",
+    "Absent":"ग़ैरहाज़िर",
+    "Leave":"छुट्टी",
+    "Medical":"मेडिकल",
+    "Holiday":"छुट्टी",
+    "Cancel":"रद्द करीं",
+    "Med Leave":"मेडिकल छुट्टी",
+    "Live (Class ON)":"लाइव (क्लास चालू बा)",
     "Classes & Live Control":"क्लास आ लाइव कंट्रोल",
     "+ Nayi Class":"+ नया क्लास",
-    "🟢 Live (Class ON)":"🟢 लाइव (क्लास चालू बा)",
-    "✕ Cancel":"✕ रद्द करीं",
-    "★ Holiday":"★ छुट्टी",
-    "🩺 Med Leave":"🩺 मेडिकल छुट्टी",
     "Save & Parents ko Popup Bhejo":"सेव करीं आ पेरेंट्स के पॉपअप भेजीं",
-    "Save Holiday & Notify Parents":"छुट्टी सेव करीं आ बता दीं"
-  },
-  bn: { "Home · Live Classes":"হোম · লাইভ ক্লাস", "Belt Exams":"বেল্ট পরীক্ষা", "Tournaments & Sports":"টুর্নামেন্ট ও খেলা", "Travel Allowance (T.A.)":"ভ্রমণ ভাতা (T.A.)" },
-  mr: { "Home · Live Classes":"होम · लाइव्ह क्लास", "Belt Exams":"बेल्ट परीक्षा", "Tournaments & Sports":"स्पर्धा व खेळ", "Travel Allowance (T.A.)":"प्रवास भत्ता (T.A.)" },
-  gu: { "Home · Live Classes":"હોમ · લાઇવ ક્લાસ", "Belt Exams":"બેલ્ટ પરીક્ષા", "Tournaments & Sports":"ટુર્નામેન્ટ અને રમત", "Travel Allowance (T.A.)":"પ્રવાસ ભથ્થું (T.A.)" },
-  ta: { "Home · Live Classes":"முகப்பு · நேரடி வகுப்பு", "Belt Exams":"பெல்ட் தேர்வு", "Tournaments & Sports":"போட்டிகள் & விளையாட்டு", "Travel Allowance (T.A.)":"பயணப்படி (T.A.)" },
-  te: { "Home · Live Classes":"హోమ్ · లైవ్ క్లాస్", "Belt Exams":"బెల్ట్ పరీక్ష", "Tournaments & Sports":"టోర్నమెంట్లు & క్రీడలు", "Travel Allowance (T.A.)":"ప్రయాణ భత్యం (T.A.)" },
-  kn: { "Home · Live Classes":"ಮುಖಪುಟ · ಲೈವ್ ತರಗತಿ", "Belt Exams":"ಬೆಲ್ಟ್ ಪರೀಕ್ಷೆ", "Tournaments & Sports":"ಪಂದ್ಯಾವಳಿ ಮತ್ತು ಕ್ರೀಡೆ", "Travel Allowance (T.A.)":"ಪ್ರಯಾಣ ಭತ್ಯೆ (T.A.)" },
-  ml: { "Home · Live Classes":"ഹോം · ലൈവ് ക്ലാസ്", "Belt Exams":"ബെൽറ്റ് പരീക്ഷ", "Tournaments & Sports":"ടൂർണമെന്റുകളും കായികവും", "Travel Allowance (T.A.)":"യാത്രാബത്ത (T.A.)" },
-  pa: { "Home · Live Classes":"ਹੋਮ · ਲਾਈਵ ਕਲਾਸ", "Belt Exams":"ਬੈਲਟ ਪ੍ਰੀਖਿਆ", "Tournaments & Sports":"ਟੂਰਨਾਮੈਂਟ ਅਤੇ ਖੇਡਾਂ", "Travel Allowance (T.A.)":"ਸਫ਼ਰ ਭੱਤਾ (T.A.)" },
-  or: { "Home · Live Classes":"ହୋମ୍ · ଲାଇଭ୍ କ୍ଲାସ୍", "Belt Exams":"ବେଲ୍ଟ ପରୀକ୍ଷା", "Tournaments & Sports":"ଟୁର୍ଣ୍ଣାମେଣ୍ଟ ଓ କ୍ରୀଡ଼ା", "Travel Allowance (T.A.)":"ଯାତ୍ରା ଭତ୍ତା (T.A.)" },
-  as: { "Home · Live Classes":"হোম · লাইভ ক্লাছ", "Belt Exams":"বেল্ট পৰীক্ষা", "Tournaments & Sports":"টুৰ্ণামেণ্ট আৰু ক্ৰীড়া", "Travel Allowance (T.A.)":"ভ্ৰমণ ভাট্টা (T.A.)" },
-  ur: { "Home · Live Classes":"ہوم · لائیو کلاس", "Belt Exams":"بیلٹ امتحان", "Tournaments & Sports":"ٹورنامنٹ اور کھیل", "Travel Allowance (T.A.)":"سفر الاؤنس (T.A.)" }
+    "Save Holiday & Notify Parents":"छुट्टी सेव करीं आ बता दीं",
+    "Next / Today":"आज / अगिला",
+    "Scheduled Day":"तय क्लास दिन",
+    "Off-Schedule":"तय दिन नइखे",
+    "Session Controls & Exceptions":"सेशन कंट्रोल आ बदलाव",
+    "Baaki sabko Present":"बाकी सबके मौजूद करीं",
+    "Saved ✓":"सेव हो गइल ✓",
+    "Saving…":"सेव हो रहल बा…",
+    "Loading…":"लोड हो रहल बा…"
+  }
 };
 
-const trStr = (key, hl, en, hi) => {
-  if (lang === "en") return en || (I18N.en && I18N.en[key]) || key;
-  if (lang === "hi") return hi || (I18N.hi && I18N.hi[key]) || key;
-  if (lang === "hl") return hl || key;
-  const pack = I18N[lang];
+function t(hl, en, hi) {
+  const key = en || hl;
+  const pack = I18N_PACK[lang];
   if (pack && pack[key]) return pack[key];
-  return hi || en || hl || key;
-};
-const t = (hl, en, hi) => trStr(en || hl, hl, en, hi);
+  if (lang === "en") return en || hl;
+  if (lang === "hi") return hi || en || hl;
+  if (lang === "hl") return hl || en;
+  return (I18N_PACK.hi && I18N_PACK.hi[key]) || hi || en || hl;
+}
 const DAYS_EN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], DAYS_HI = ["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"];
 const FULL_EN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], FULL_HI = ["रविवार","सोमवार","मंगलवार","बुधवार","गुरुवार","शुक्रवार","शनिवार"];
 const shortDay = i => (lang === "hi" ? DAYS_HI : DAYS_EN)[i];
