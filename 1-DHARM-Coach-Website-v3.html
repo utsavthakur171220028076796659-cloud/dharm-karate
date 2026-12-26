@@ -1181,7 +1181,23 @@ function scheduleParentLiveSync(col, id) {
       if (!st || st.left) continue;
       const cls = get("classes", st.classId) || {days:[]};
       const ph = get("photos", sid);
-      const attRows = rows(st, "").map(r => ({date:r.date, mark:r.mark||"", kind:r.kind||"", text:r.text, remark:r.remark||""}));
+      const rawAtt = rows(st, "");
+const extraMarks = [];
+allSessions(st.classId).forEach(s => {
+  const mk = s && s.marks && s.marks[sid];
+  if (mk && !rawAtt.some(r => r.date === s.date && r.mark)) {
+    extraMarks.push({
+      date: s.date,
+      mark: mk,
+      kind: s.status || "",
+      text: (ST[mk] ? word(ST[mk][0]) : mk) + (s.status === "makeup" ? " (make-up class)" : ""),
+      remark: ((s.reasons && s.reasons[sid]) || "").trim()
+    });
+  }
+});
+const attRows = [...rawAtt, ...extraMarks]
+  .sort((a,b) => (a.date||"").localeCompare(b.date||""))
+  .map(r => ({date:r.date, mark:r.mark||"", kind:r.kind||"", text:r.text, remark:r.remark||""}));
       const stuExams = exams().filter(ex => ex.results && ex.results[sid] && ex.results[sid].present !== undefined).map(ex => {
         const r = ex.results[sid];
         return {title:ex.title, date:ex.date, present:r.present, score:score(r)||0, max:maxTotal(ex), medal:r.medal||"", award:r.award||"", note:r.note||"", beltChange:r.toBelt >= 0 ? (beltName(r.fromBelt) + " → " + beltName(r.toBelt)) : ""};
