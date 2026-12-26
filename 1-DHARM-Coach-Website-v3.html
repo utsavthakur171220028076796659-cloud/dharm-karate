@@ -4155,6 +4155,10 @@ function render() {
   main.replaceChildren(...topBanners, ...(activeTabObj[0] === "cls" ? [hero()] : []), ...activeTabObj[2]().filter(Boolean));
   if (focus && $("sheet").hidden && $(focus)) $(focus).focus();
 }
+const langSel = $("lang");
+if (langSel && langSel.options.length !== LANGS.length) {
+  langSel.replaceChildren(...LANGS.map(([v, lbl]) => h("option", { value: v }, lbl)));
+}  
 $("lang").value = lang;
 
 function setMmaScene(sceneKey) {
