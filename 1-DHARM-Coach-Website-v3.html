@@ -1298,9 +1298,11 @@ function t(hl, en, hi) {
   if (lang === "hl") return hl || en;
   return (I18N_PACK.hi && I18N_PACK.hi[key]) || hi || en || hl;
 }
+const INDIC_LANGS = new Set(["hi","mai","bho","bn","mr","gu","ta","te","kn","ml","pa","or","as","ur"]);
+const isIndic = () => INDIC_LANGS.has(lang);  
 const DAYS_EN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], DAYS_HI = ["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"];
 const FULL_EN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"], FULL_HI = ["रविवार","सोमवार","मंगलवार","बुधवार","गुरुवार","शुक्रवार","शनिवार"];
-const shortDay = i => (lang === "hi" ? DAYS_HI : DAYS_EN)[i];
+const shortDay = i => (isIndic() ? DAYS_HI : DAYS_EN)[i];
 const C = {white:"#f4f4f2",orange:"#f57c1f",green:"#1f9d55",brown:"#7a4a2b",black:"#0b0b0b"};
 const BELTS = [["White Belt",C.white,0],["9th Kyu · Orange",C.orange,0],["8th Kyu · Orange 1st step",C.orange,1],["7th Kyu · Green",C.green,0],["6th Kyu · Green 1st step",C.green,1],["5th Kyu · Green 2nd step",C.green,2],["4th Kyu · Brown",C.brown,0],["3rd Kyu · Brown 1st step",C.brown,1],["2nd Kyu · Brown 2nd step",C.brown,2],["1st Kyu · Brown 3rd step",C.brown,3]];
 for (let d = 1; d <= 10; d++) BELTS.push(["Black Belt · Dan " + d, C.black, d]);
@@ -1309,10 +1311,10 @@ for (let d = 1; d <= 10; d++) BELTS_HI.push("ब्लैक बेल्ट · 
 /* plain Black Belt is stored last so belts already saved keep their number; ORDER is what the coach sees */
 BELTS.push(["Black Belt", C.black, 0]); BELTS_HI.push("ब्लैक बेल्ट");
 const ORDER = [0,1,2,3,4,5,6,7,8,9,20,10,11,12,13,14,15,16,17,18,19];
-const beltName = i => (lang === "hi" ? BELTS_HI : BELTS.map(b => b[0]))[BELTS[i] ? i : 0];
+const beltName = i => (isIndic() ? BELTS_HI : BELTS.map(b => b[0]))[BELTS[i] ? i : 0];
 const ST = {P:[["Present","उपस्थित"],"--P","12914A"],A:[["Absent","अनुपस्थित"],"--A","D92D2D"],L:[["Leave","लीव"],"--L","8B4FD1"],M:[["Medical","मेडिकल"],"--M","0F7C8C"]};
 const KIND = {hol:[["Official holiday","सरकारी / अकादमी छुट्टी"],"--hol","F2B01E"],cancel:[["Class cancelled","क्लास रद्द"],"--can","F06A1F"],weather:[["Weather issue","मौसम की वजह से रद्द"],"--wea","1C8FDC"],makeup:[["Re-scheduled class","री-शेड्यूल क्लास"],"--mk","D9468C"]};
-const word = w => lang === "hi" ? w[1] : w[0];
+const word = w => (lang === "en" || lang === "hl") ? w[0] : (w[1] || w[0]);
 const NATIONAL = {"01-26":["Republic Day","गणतंत्र दिवस"],"08-15":["Independence Day","स्वतंत्रता दिवस"],"10-02":["Gandhi Jayanti","गांधी जयंती"]};
 
 const pad = n => String(n).padStart(2,"0");
@@ -1320,7 +1322,7 @@ const iso = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d||1); };
 const today = () => iso(new Date());
 const nice = s => s ? s.split("-").reverse().join("-") : "—";
-const dayName = s => (lang === "hi" ? FULL_HI : FULL_EN)[parse(s).getDay()];
+const dayName = s => (isIndic() ? FULL_HI : FULL_EN)[parse(s).getDay()];
 const monthName = m => parse(m+"-01").toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN",{month:"long",year:"numeric"});
 const age = dob => { if (!dob) return ""; const b = parse(dob), n = new Date(); let a = n.getFullYear()-b.getFullYear(); if (n.getMonth()<b.getMonth() || (n.getMonth()===b.getMonth() && n.getDate()<b.getDate())) a--; return a >= 0 ? a : ""; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
