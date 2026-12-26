@@ -1244,6 +1244,7 @@ const attRows = [...rawAtt, ...extraMarks]
         achievements:allA.filter(a => a.kind !== "sport"),
         sports:allA.filter(a => a.kind === "sport"),
         coachPhone:(settings().phone || ""),
+        liveNotice: (get("settings","liveNotice_" + (st.classId||"")) || get("settings","liveNotice_ALL") || null),
         syncedAt:Date.now()
       });
       if (!ok) {
@@ -3736,13 +3737,190 @@ function viewTrials() {
 }
 
 /* ---------- shell ---------- */
+  /* ---------- V10: HOME LIVE CLASS CONTROL + MERGED HUBS ---------- */
+const COMMON_CANCEL_REASONS = [
+  "Due to emergency",
+  "Class cancelled",
+  "Reschedule at that day",
+  "Coach unavailable",
+  "Venue unavailable",
+  "Weather / Rain issue"
+];
+const NAT_HOLIDAY_OPTIONS = [
+  "Republic Day (26 Jan)",
+  "Independence Day (15 Aug)",
+  "Gandhi Jayanti (2 Oct)",
+  "Holi",
+  "Diwali",
+  "Dussehra",
+  "Eid",
+  "Christmas"
+];
+const TIME_SLOTS = {
+  morning: ["6:00AM – 7:00AM","6:30AM – 7:30AM","7:00AM – 8:00AM","7:30AM – 8:30AM","8:00AM – 9:00AM"],
+  evening: ["5:00PM – 6:00PM","5:30PM – 6:30PM","6:00PM – 7:00PM","6:30PM – 7:30PM","7:30PM – 8:30PM","8:00PM – 9:00PM"]
+};
+
+function pushParentPopup(scopeId, payload) {
+  const rec = { ...payload, id: uid(), at: Date.now() };
+  save("settings", "liveNotice_" + scopeId, rec);
+  const list = scopeId === "ALL" ? students("", false) : students(scopeId, false);
+  list.forEach(st => scheduleParentLiveSync("students", st.id));
+}
+
+function liveCancelOrLeaveSheet(cls, mode) {
+  const isMed = mode === "medical";
+  const date = inp("lc-date", today(), {type:"date"});
+  const rsn = h("textarea", {id:"lc-rsn", rows:2, placeholder:isMed ? "Coach on medical leave" : "Reason likho ya upar chip select karo…"});
+  if (isMed) rsn.value = "Coach is on medical leave";
+  let willResched = false;
+  let slotType = "evening";
+  let slotTime = TIME_SLOTS.evening[2];
+  const mkDate = inp("lc-mk-date", "", {type:"date"});
+  const allBatches = h("input", {type:"checkbox", id:"lc-all"});
+
+  const reschedWrap = h("div", {class:"card", hidden:true});
+  const slotSel = h("select", {onchange:e => { slotTime = e.target.value; }});
+  const paintSlots = () => {
+    slotSel.replaceChildren(...TIME_SLOTS[slotType].map(s => h("option", {value:s}, s)));
+    slotTime = TIME_SLOTS[slotType][0];
+    slotSel.value = slotTime;
+  };
+  paintSlots();
+
+  const shiftRow = h("div", {class:"row"},
+    h("button", {type:"button", class:"grow", onclick:e => { slotType = "morning"; paintSlots(); e.target.classList.add("on"); e.target.nextSibling.classList.remove("on"); }}, "🌅 Morning"),
+    h("button", {type:"button", class:"grow on", onclick:e => { slotType = "evening"; paintSlots(); e.target.classList.add("on"); e.target.previousSibling.classList.remove("on"); }}, "🌆 Evening"));
+  reschedWrap.append(
+    field("Make-up Class Date", mkDate),
+    shiftRow,
+    field("Timing Slot", slotSel));
+
+  const rsRow = h("div", {class:"row"},
+    h("button", {type:"button", class:"grow on", onclick:e => { willResched = false; reschedWrap.hidden = true; e.target.classList.add("on"); e.target.nextSibling.classList.remove("on"); }}, "Reschedule Nahi Hogi"),
+    h("button", {type:"button", class:"grow", onclick:e => { willResched = true; reschedWrap.hidden = false; e.target.classList.add("on"); e.target.previousSibling.classList.remove("on"); }}, "Reschedule (Make-up) Hogi"));
+
+  openSheet((isMed ? "🩺 Coach Medical Leave" : "✕ Cancel Class") + " · " + cls.name,
+    field("Date", date),
+    !isMed ? h("div", {class:"reason-chips"}, COMMON_CANCEL_REASONS.map(txt => h("button", {type:"button", onclick:() => { rsn.value = txt; }}, txt))) : null,
+    field("Reason", rsn),
+    rsRow,
+    reschedWrap,
+    classes().length > 1 ? h("label", {class:"check"}, allBatches, "Sabhi batches par lagao") : null,
+    h("button", {class:"primary", onclick:() => {
+      const d = date.value || today();
+      const targetCls = allBatches.checked ? classes() : [cls];
+      const baseRsn = rsn.value.trim() || (isMed ? "Coach on medical leave" : "Class cancelled");
+      const mkInfo = (willResched && mkDate.value) ? (" · Make-up: " + nice(mkDate.value) + " (" + dayName(mkDate.value).slice(0,3) + ", " + slotTime + ")") : " · No make-up scheduled";
+      targetCls.forEach(c => {
+        setSession(c.id, d, {...session(c.id, d), status:"cancel", forDate:"", reason:baseRsn + mkInfo});
+        if (willResched && mkDate.value) {
+          setSession(c.id, mkDate.value, {...session(c.id, mkDate.value), status:"makeup", forDate:d, reason:slotTime + " (" + slotType + ")"});
+        }
+        pushParentPopup(c.id, {
+          status: isMed ? "medical" : "cancel",
+          title: isMed ? "Coach Medical Leave" : "Class Cancelled",
+          batch: c.name,
+          date: d,
+          time: c.time || "",
+          message: c.name + " (" + nice(d) + "): " + baseRsn + mkInfo
+        });
+      });
+      toast("Parents ko live popup update bhej diya gaya ✓");
+      closeSheet();
+    }}, "Save & Parents ko Popup Bhejo"));
+}
+
+function liveHolidaySheet() {
+  const date = inp("lh-date", today(), {type:"date"});
+  const name = inp("lh-name", "", {placeholder:"Holiday reason likho ya upar chip dabao…"});
+  openSheet("★ Mark Holiday",
+    field("Date", date),
+    h("div", {class:"reason-chips"}, NAT_HOLIDAY_OPTIONS.map(txt => h("button", {type:"button", onclick:() => { name.value = txt; }}, txt))),
+    field("Holiday Name / Reason", name),
+    h("button", {class:"primary", onclick:() => {
+      const d = date.value || today();
+      const label = name.value.trim() || "Official Holiday";
+      save("holidays", d, {name:label});
+      pushParentPopup("ALL", {
+        status: "hol",
+        title: "Holiday · " + label,
+        batch: "All Batches",
+        date: d,
+        time: "",
+        message: "Academy Holiday on " + nice(d) + " (" + dayName(d) + "): " + label
+      });
+      toast("Holiday live ho gayi & parents ko popup bheja gaya ✓");
+      closeSheet();
+    }}, "Save Holiday & Notify Parents"));
+}
+
+function viewHome() {
+  const list = classes();
+  const d = today();
+  const out = [
+    pageHead("HOME · LIVE SCHEDULE", "Classes & Live Control", dayName(d) + " · " + nice(d),
+      h("button", {class:"primary", onclick:() => editClass()}, "+ Nayi Class"))
+  ];
+  if (!list.length) {
+    out.push(h("div", {class:"card"}, h("strong", {}, "Abhi koi class nahi bani hai."), h("button", {class:"primary", onclick:() => editClass()}, "+ Pehli Class Banao")));
+    return out;
+  }
+  const grid = h("div", {class:"live-grid"});
+  list.forEach(c => {
+    const notice = get("settings", "liveNotice_" + c.id) || get("settings", "liveNotice_ALL");
+    const stClass = notice && notice.date === d ? notice.status : "";
+    grid.append(h("div", {class:"live-card " + stClass},
+      h("div", {class:"row", style:"justify-content:space-between"},
+        h("div", {},
+          h("strong", {style:"font-size:18px"}, c.name),
+          h("div", {class:"mute"}, [c.venue, daysText(c.days), c.time].filter(Boolean).join(" · "))),
+        h("span", {class:"status-pill " + (stClass === "live" ? "sched" : "off")},
+          stClass === "live" ? "🟢 LIVE" : stClass === "cancel" ? "CANCELLED" : stClass === "medical" ? "MED LEAVE" : stClass === "hol" ? "HOLIDAY" : nice(d))),
+      notice && notice.date === d ? h("div", {class:"mute", style:"font-weight:600"}, "📢 Parent Popup: " + notice.message) : null,
+      h("div", {class:"live-actions"},
+        h("button", {type:"button", class:"primary", onclick:() => {
+          pushParentPopup(c.id, {
+            status: "live",
+            title: "Today's Class is ON",
+            batch: c.name,
+            date: d,
+            time: c.time || "",
+            message: c.name + " class aaj (" + nice(d) + (c.time ? ", " + c.time : "") + ") LIVE hai!"
+          });
+          toast("✓ " + c.name + " LIVE — Parents popup updated!");
+        }}, "🟢 Live (Class ON)"),
+        h("button", {type:"button", onclick:() => liveCancelOrLeaveSheet(c, "cancel")}, "✕ Cancel"),
+        h("button", {type:"button", onclick:() => liveHolidaySheet()}, "★ Holiday"),
+        h("button", {type:"button", onclick:() => liveCancelOrLeaveSheet(c, "medical")}, "🩺 Med Leave"))));
+  });
+  out.push(grid);
+  out.push(h("div", {class:"card"}, h("strong", {}, "Batch Settings & Backup"), ...accountCard()));
+  return out;
+}
+
+function viewDojoHub() {
+  state.dojoSub = state.dojoSub || "att";
+  const subBar = h("div", {class:"sub-tabs"},
+    h("button", {type:"button", class:state.dojoSub === "att" ? "on" : "", onclick:() => { state.dojoSub = "att"; render(); }}, "✅ Attendance"),
+    h("button", {type:"button", class:state.dojoSub === "stu" ? "on" : "", onclick:() => { state.dojoSub = "stu"; render(); }}, "👥 Students (" + students().length + ")"),
+    h("button", {type:"button", class:state.dojoSub === "trl" ? "on" : "", onclick:() => { state.dojoSub = "trl"; render(); }}, "🆕 Trials (" + trials().filter(x=>!x.promoted).length + ")"));
+  const body = state.dojoSub === "stu" ? viewStudents() : state.dojoSub === "trl" ? viewTrials() : viewAttendance();
+  return [subBar, ...body];
+}
+
+function viewReportsParents() {
+  state.rpSub = state.rpSub || "par";
+  const subBar = h("div", {class:"sub-tabs"},
+    h("button", {type:"button", class:state.rpSub === "par" ? "on" : "", onclick:() => { state.rpSub = "par"; render(); }}, "💬 Parent Portal"),
+    h("button", {type:"button", class:state.rpSub === "rep" ? "on" : "", onclick:() => { state.rpSub = "rep"; render(); }}, "📊 Monthly Reports"));
+  const body = state.rpSub === "rep" ? viewReport() : viewParents();
+  return [subBar, ...body];
+}
 const TABS = [
-  ["cls",["Batches & Classes","क्लास और बैच"],viewClasses,"cls"],
-  ["stu",["Student Roster","स्टूडेंट रोस्टर"],viewStudents,"stu"],
-  ["trl",["Trial Students","ट्रायल स्टूडेंट"],viewTrials,"trl"],
-  ["att",["Attendance","हाज़िरी"],viewAttendance,"att"],
-  ["rep",["Monthly Reports","मासिक रिपोर्ट"],viewReport,"rep"],
-  ["par",["Parent Portal","पेरेंट्स पोर्टल"],viewParents,"par"],
+  ["cls",["Home · Live Classes","होम · लाइव क्लास"],viewHome,"cls"],
+  ["att",["Students · Trials · Attendance","स्टूडेंट · ट्रायल · हाज़िरी"],viewDojoHub,"att"],
+  ["par",["Reports & Parent Portal","रिपोर्ट और पेरेंट्स पोर्टल"],viewReportsParents,"par"],
   ["exm",["Belt Exams","बेल्ट एग्ज़ाम"],viewExam,"exm"],
   ["ach",["Tournaments & Sports","टूर्नामेंट और खेल"],viewAchievements,"ach"],
   ["ta",["Travel Allowance (T.A.)","ट्रैवल अलाउंस (T.A.)"],viewTA,"ta"]
