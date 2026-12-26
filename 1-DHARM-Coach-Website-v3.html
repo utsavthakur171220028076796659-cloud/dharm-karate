@@ -1109,6 +1109,8 @@ document.addEventListener("DOMContentLoaded", () => {
 <script>
 (() => {
 "use strict";
+let lang = "hl";
+try { lang = localStorage.getItem("lang") || "hl"; } catch (e) {}
 const LANGS = [
   ["en","English"],
   ["hi","हिन्दी"],
